@@ -20,21 +20,29 @@ class PackageContractTests(unittest.TestCase):
             check=False,
         )
 
-    def test_dot_prefixed_package_entries_are_read_with_force_on_unix(self):
-        source = (ROOT / "scripts" / "package.ps1").read_text(encoding="utf-8")
-        self.assertIn("Get-Item -LiteralPath $source -Force", source)
+    def has_git_worktree(self) -> bool:
+        result = subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return result.returncode == 0 and Path(result.stdout.strip()).resolve() == ROOT.resolve()
 
     def test_release_workflow_uploads_only_the_tagged_archive(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertNotIn("dist/*.zip", workflow)
-        self.assertIn('"dist/icarus-open-source-governance-${version}.zip"', workflow)
+        self.assertIn('"$RUNNER_TEMP/icarus-upload/icarus-open-source-governance-${version}.zip"', workflow)
         self.assertIn("ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}", workflow)
 
     def test_one_staged_tree_produces_matching_skill_and_zip_manifests(self):
+        if not self.has_git_worktree():
+            self.skipTest("Packaging requires an actual Git repository root; installed snapshot refusal is verified separately")
         result = self.run_package()
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         manifest = json.loads((DIST / "manifest.json").read_text(encoding="utf-8"))
         self.assertIn(manifest["sourceTree"], {"clean", "dirty"})
+        self.assertEqual("tracked-working-tree-preview", manifest["sourceMode"])
         archives = [DIST / artifact["name"] for artifact in manifest["artifacts"]]
         self.assertEqual(2, len(archives))
         self.assertTrue(all(path.is_file() for path in archives))
@@ -61,6 +69,8 @@ class PackageContractTests(unittest.TestCase):
         )
 
     def test_explicit_semver_version_controls_the_archive_name_and_manifest(self):
+        if not self.has_git_worktree():
+            self.skipTest("Packaging requires an actual Git repository root; installed snapshot refusal is verified separately")
         first = self.run_package("-Version", "1.0.0")
         self.assertEqual(0, first.returncode, first.stdout + first.stderr)
         result = self.run_package("-Version", "1.0.1")
@@ -74,10 +84,19 @@ class PackageContractTests(unittest.TestCase):
         )
 
     def test_default_package_version_comes_from_the_repository_version_source(self):
+        if not self.has_git_worktree():
+            self.skipTest("Packaging requires an actual Git repository root; installed snapshot refusal is verified separately")
         result = self.run_package()
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         manifest = json.loads((DIST / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), manifest["version"])
+
+    def test_installed_snapshot_without_git_is_refused_by_packager(self):
+        if self.has_git_worktree():
+            self.skipTest("this case targets an installed snapshot without Git history")
+        result = self.run_package()
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("actual Git repository root", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

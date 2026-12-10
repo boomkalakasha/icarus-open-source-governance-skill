@@ -37,7 +37,64 @@ class PublicRiskScannerTests(unittest.TestCase):
             (root / "test_scan.py").write_text('assert "BEGIN PRIVATE KEY" not in output\n', encoding="utf-8")
             result = self.run_scanner(root)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("PASS: current tree", result.stdout)
+        self.assertIn("SCANNED: current tree", result.stdout)
+
+    def test_prefixed_and_punctuation_credentials_hold_without_echo(self):
+        import json
+        cases = [
+            ('db_' + 'password', 'Fake!26#Only'),
+            ('access_' + 'token', 'SYNTHETIC_' + 'ONLY_123456789'),
+        ]
+        for key, value in cases:
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / 'settings.json').write_text(json.dumps({key: value}))
+                result = self.run_scanner(root)
+            self.assertEqual(1, result.returncode)
+            self.assertIn('generic-secret-assignment', result.stdout)
+            self.assertNotIn(value, result.stdout)
+
+    def test_connection_url_credentials_hold(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'connection.txt').write_text('postgresql://synthetic:' + 'Fake!26#Only' + '@example.invalid/db')
+            result = self.run_scanner(root)
+        self.assertEqual(1, result.returncode)
+        self.assertIn('credential-in-url', result.stdout)
+
+    def test_utf16_risk_is_decoded_instead_of_skipped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'config.txt').write_text('to' + 'ken = ' + 'SYNTHETIC_ONLY_1234567890', encoding='utf-16')
+            result = self.run_scanner(root)
+        self.assertEqual(1, result.returncode)
+        self.assertIn('generic-secret-assignment', result.stdout)
+
+    def test_unknown_and_oversize_content_never_silently_passes(self):
+        for raw in (b'\xff\x00\x99', b'a' * 2_000_001):
+            with self.subTest(size=len(raw)), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / 'unknown.bin').write_bytes(raw)
+                result = self.run_scanner(root)
+            self.assertEqual(1, result.returncode)
+            self.assertIn('unscanned-size-encoding-or-binary', result.stdout)
+
+    def test_json_escapes_are_decoded_without_json_extension(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            key = 'api_' + chr(92) + 'u006bey'
+            (root / 'config.conf').write_text('{"' + key + '":"' + 'SYNTHETIC_ONLY_1234567890"}')
+            result = self.run_scanner(root)
+        self.assertEqual(1, result.returncode)
+        self.assertIn('generic-secret-assignment', result.stdout)
+
+    def test_customer_phone_is_a_review_finding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'customers.csv').write_text('synthetic customer,' + '138' + '00000000')
+            result = self.run_scanner(root)
+        self.assertEqual(1, result.returncode)
+        self.assertIn('personal-phone-cn', result.stdout)
 
     def test_config_supplies_project_specific_patterns(self):
         with tempfile.TemporaryDirectory() as directory:

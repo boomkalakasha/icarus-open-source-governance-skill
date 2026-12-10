@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import re
 import subprocess
 import sys
@@ -17,7 +19,16 @@ DEFAULT_RULES = {
     "aws-access-key": r"\bAKIA[0-9A-Z]{16}\b",
     "github-token": r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b",
     "bearer-token": r"\bBearer\s+[A-Za-z0-9._~+/=-]{24,}\b",
-    "generic-secret-assignment": r"\b(?:api[_-]?key|secret|token|password)\b\s*[:=]\s*['\"]?[A-Za-z0-9_~+/=-]{12,}",
+    "generic-secret-assignment": (
+        r"\b(?:[a-z0-9]+[_-])*(?:api[_-]?key|secret|token|password)"
+        r"(?:[_-][a-z0-9]+)*\b['\"]?\s*[:=]\s*"
+        r"(?:'[^'\r\n]{4,}'|\"[^\"\r\n]{4,}\"|[A-Za-z0-9_~+/=!@#$%^&*.-]{8,})"
+    ),
+    "credential-in-url": r"://[^/\s:@]+:[^@\s/]{4,}@",
+    "gitlab-token": r"\bglpat-[A-Za-z0-9_-]{16,}\b",
+    "personal-phone-cn": r"(?<![A-Za-z0-9])1[3-9]\d{9}(?![A-Za-z0-9])",
+    "personal-id-cn": r"(?<![A-Za-z0-9])[1-9]\d{5}(?:18|19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?![A-Za-z0-9])",
+    "confidential-marking": r"(?im)^\s*(?:保密等级\s*[:：]\s*(?:机密|秘密|内部)|(?:机密|商业秘密|内部专用)\s*[:：]|CONFIDENTIAL\b|PROPRIETARY\b)",
     "private-ipv4": (
         r"\b(?:10\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)"
         r"|192\.168\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)"
@@ -61,24 +72,84 @@ def read_text(path: Path) -> str | None:
     if path.stat().st_size > MAX_TEXT_BYTES:
         return None
     raw = path.read_bytes()
-    if b"\x00" in raw:
+    return decode_text(raw)
+
+
+def decode_text(raw: bytes) -> str | None:
+    """Unknown bytes remain a coverage gap; never lossy-decode them as safe."""
+    try:
+        encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+        source = raw.decode(encoding, errors="strict")
+        return None if "\x00" in source else source
+    except UnicodeError:
         return None
-    return raw.decode("utf-8", errors="replace")
+
+
+def structured_text(source: str, location: str) -> str:
+    """Decode JSON escapes independent of filename; ambiguous JSON fails closed."""
+    stripped = source.lstrip()
+    json_array = re.match(r'^\[\s*(?:[\[{"\d-]|true\b|false\b|null\b|\])', stripped)
+    if not (location.lower().endswith(".json") or stripped.startswith("{") or json_array):
+        return source
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate-json-key")
+            result[key] = value
+        return result
+    value = json.loads(source, object_pairs_hook=unique,
+                       parse_constant=lambda _: (_ for _ in ()).throw(ValueError("nonfinite-json")))
+    return source + "\n" + json.dumps(value, ensure_ascii=False, allow_nan=False)
 
 
 def scan_current_tree(root: Path, rules: list[tuple[str, re.Pattern[str]]], include_generated: bool) -> tuple[list[Finding], int]:
     findings: list[Finding] = []
     files = 0
-    for path in root.rglob("*"):
+    def read_error(error):
+        findings.append(Finding("current-tree", str(Path(error.filename).relative_to(root)), 0,
+                                "unscanned-directory-read-error"))
+    def paths():
+        for current, dirs, names in os.walk(root, followlinks=False, onerror=read_error):
+            for name in list(dirs):
+                path = Path(current) / name
+                if name in SKIP_PARTS or (not include_generated and name == "dist"):
+                    dirs.remove(name)
+                elif path.is_symlink() or path.is_junction():
+                    findings.append(Finding("current-tree", path.relative_to(root).as_posix(), 0,
+                                            "unscanned-linked-directory"))
+                    dirs.remove(name)
+            for name in names:
+                yield Path(current) / name
+    for path in paths():
         relative = path.relative_to(root)
-        if not path.is_file() or any(part in SKIP_PARTS for part in relative.parts):
+        if any(part in SKIP_PARTS for part in relative.parts):
             continue
         if not include_generated and "dist" in relative.parts:
             continue
-        source = read_text(path)
+        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+            findings.append(Finding("current-tree", relative.as_posix(), 0, "unscanned-linked-file"))
+            continue
+        if path.is_dir():
+            continue
+        if not path.is_file():
+            findings.append(Finding("current-tree", relative.as_posix(), 0, "unscanned-special-file"))
+            continue
+        try:
+            source = read_text(path)
+        except OSError:
+            findings.append(Finding("current-tree", relative.as_posix(), 0, "unscanned-unreadable-file"))
+            continue
         if source is None:
+            findings.append(Finding("current-tree", relative.as_posix(), 0, "unscanned-size-encoding-or-binary"))
             continue
         files += 1
+        try:
+            source = structured_text(source, relative.as_posix())
+        except (ValueError, TypeError, RecursionError):
+            findings.append(Finding("current-tree", relative.as_posix(), 0, "unscanned-invalid-structured-content"))
+            continue
+        findings.extend(findings_for_text("current-tree-name", relative.as_posix(), relative.as_posix(), rules))
         findings.extend(findings_for_text("current-tree", relative.as_posix(), source, rules))
     return findings, files
 
@@ -99,12 +170,15 @@ def scan_history(root: Path, rules: list[tuple[str, re.Pattern[str]]]) -> tuple[
     for commit in commits:
         metadata = git(root, "show", "-s", "--format=%H%n%an%n%ae%n%cn%n%ce%n%B", commit)
         findings.extend(findings_for_text("history-metadata", commit, metadata, rules))
-        for entry in git(root, "ls-tree", "-r", commit).splitlines():
+        for entry in git(root, "ls-tree", "-r", "-z", commit).split("\0"):
             if "\t" not in entry:
                 continue
             metadata_part, relative = entry.split("\t", 1)
             fields = metadata_part.split()
-            if len(fields) != 3 or fields[1] != "blob":
+            if len(fields) != 3:
+                continue
+            if fields[1] != "blob" or fields[0] not in {"100644", "100755"}:
+                findings.append(Finding("history", f"{commit}:{relative}", 0, "unscanned-history-nonregular-file"))
                 continue
             if not relative or any(part in SKIP_PARTS for part in Path(relative).parts):
                 continue
@@ -119,9 +193,21 @@ def scan_history(root: Path, rules: list[tuple[str, re.Pattern[str]]]) -> tuple[
                 check=False,
             )
             if result.returncode != 0 or len(result.stdout) > MAX_TEXT_BYTES or b"\x00" in result.stdout:
+                # BOM UTF-16 is text; everything else must be explicitly incomplete.
+                if result.returncode != 0 or len(result.stdout) > MAX_TEXT_BYTES:
+                    findings.append(Finding("history", f"{commit}:{relative}", 0, "unscanned-history-read-or-size"))
+                    continue
+            source = decode_text(result.stdout)
+            if source is None:
+                findings.append(Finding("history", f"{commit}:{relative}", 0, "unscanned-history-encoding-or-binary"))
                 continue
             text_blobs += 1
-            source = result.stdout.decode("utf-8", errors="replace")
+            try:
+                source = structured_text(source, relative)
+            except (ValueError, TypeError, RecursionError):
+                findings.append(Finding("history", f"{commit}:{relative}", 0, "unscanned-history-structured-content"))
+                continue
+            findings.extend(findings_for_text("history-name", f"{commit}:{relative}", relative, rules))
             findings.extend(findings_for_text("history", f"{commit}:{relative}", source, rules))
     return findings, len(commits), text_blobs
 
@@ -163,7 +249,8 @@ def main() -> int:
     if args.config:
         print(f"PASS: configuration loaded ({len(config_patterns)} custom pattern(s))")
     findings, file_count = scan_current_tree(root, rules, args.include_generated)
-    print(f"PASS: current tree scanned ({file_count} text file(s))")
+    print(f"SCANNED: current tree ({file_count} text file(s)); excluded directory names: {','.join(sorted(SKIP_PARTS))}" +
+          ("" if args.include_generated else "; generated dist excluded"))
     if scan_reachable_history:
         try:
             history_findings, commit_count, blob_count = scan_history(root, rules)
@@ -173,10 +260,12 @@ def main() -> int:
         findings.extend(history_findings)
         print(f"PASS: reachable history scanned ({commit_count} commit(s), {blob_count} unique text blob(s))")
     if findings:
+        print("HOLD: configured risks or incomplete coverage; this diagnostic cannot authorize publication")
         for finding in findings:
             print(f"FAIL: {finding.scope}:{finding.location}:{finding.line}:{finding.rule}")
         return 1
     print("PASS: no configured public-risk markers found")
+    print("BOUNDARY: marker coverage only; all publication content still needs signed content review")
     return 0
 
 

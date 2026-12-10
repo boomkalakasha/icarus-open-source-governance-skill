@@ -2,13 +2,13 @@
 
 All notable changes are documented here. Releases use immutable SemVer tags after their local and remote evidence gates are satisfied.
 
-## [1.1.0] - Unreleased
+## [1.2.0] - Unreleased
+
+Local candidate only; not a public release. Mandatory per-object content review, pinned actual scanner execution, strict Git-blob packaging and signed upload-set validation. Unknown/unreadable/oversize content remains HOLD. Approval packet format v2 requires re-review and signatures. Also hardens installed-snapshot unit test compatibility, script import path hygiene, and trigger-eval boundary cases.
+
+## [1.1.0] - Prior candidate
 
 ### Added
-
-- Added a reference for method-only public extraction, existing capability
-  ownership, repository renaming and evidence-bounded project descriptions.
-  Private source projects are not made public by a method extraction request.
 
 - Add a distinct target-repository audit command and reusable composite action.
 - Validate target-required files, bilingual navigation, current tree and

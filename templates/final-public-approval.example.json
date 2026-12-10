@@ -1,0 +1,93 @@
+{
+  "payload": {
+    "format": "icarus-final-public-gate-v2",
+    "candidate": {},
+    "trustSha256": "",
+    "operation": {
+      "action": "public-push",
+      "destination": ""
+    },
+    "origin": "enterprise",
+    "jurisdictions": [],
+    "initiator": "",
+    "issuedAt": "",
+    "expiresAt": "",
+    "evidence": [],
+    "enterpriseAuthorization": [],
+    "provenance": [],
+    "decisions": {
+      "ownership": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "confidentiality": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "third-party-license": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "privacy-data": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "cross-border-export": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "dual-use-abuse": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "security-response": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      }
+    },
+    "coverage": {
+      "git-history": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "host-metadata": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "lfs-submodules": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "containers-models-data": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "build-ci-logs": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      },
+      "release-assets": {
+        "status": "pending",
+        "rationale": "",
+        "evidence": []
+      }
+    },
+    "nonTextReviews": [],
+    "contentReviews": [],
+    "uploadAssets": [],
+    "releaseMetadata": {}
+  },
+  "approvals": []
+}

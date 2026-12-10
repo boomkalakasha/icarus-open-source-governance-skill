@@ -25,42 +25,45 @@ $dist = Join-Path $root 'dist'
 $stage = Join-Path $dist 'stage'
 $skillName = "icarus-open-source-governance.skill"
 $zipName = "icarus-open-source-governance-$version.zip"
-$includes = @(
-    'SKILL.md', 'README.md', 'README.zh-CN.md', 'LICENSE', 'CHANGELOG.md', 'CONTRIBUTING.md',
-    'SECURITY.md', 'SUPPORT.md', 'CODE_OF_CONDUCT.md', 'compatibility.md', 'VERSION', '.icarus-open-source.example.yml',
-    'actions', 'assets', 'docs/brand', 'schemas', 'references', 'templates', 'scripts', 'evals', '.github'
-)
 
-$isDirty = [bool](git -C $root status --porcelain)
+$gitRoot = git -C $root rev-parse --show-toplevel
+if ($LASTEXITCODE -ne 0 -or [IO.Path]::GetFullPath($gitRoot.Trim()) -ne [IO.Path]::GetFullPath($root)) {
+    throw 'Packaging requires the actual Git repository root, never a plain copied directory.'
+}
+$isDirty = [bool](git -C $root status --porcelain --untracked-files=all)
+if ($LASTEXITCODE -ne 0) { throw 'Could not verify package Git status.' }
 if ($Release -and $isDirty) {
     throw 'Release packaging requires a clean tracked working tree.'
 }
 
+# Resolve every cleanup target before recursive deletion; reject reparse points.
+$rootPrefix = [IO.Path]::GetFullPath($root) + [IO.Path]::DirectorySeparatorChar
+foreach ($cleanupTarget in @($dist, $stage)) {
+    $absoluteTarget = [IO.Path]::GetFullPath($cleanupTarget)
+    if (-not $absoluteTarget.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Package cleanup target must stay inside the verified repository.'
+    }
+    if (Test-Path -LiteralPath $cleanupTarget) {
+        $targetItem = Get-Item -LiteralPath $cleanupTarget -Force
+        if ($targetItem.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'Linked package directories are forbidden.'
+        }
+    }
+}
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Get-ChildItem -LiteralPath $dist -Filter 'icarus-open-source-governance-*.zip' -File -Force |
     Remove-Item -Force
 if (Test-Path -LiteralPath $stage) {
     Remove-Item -LiteralPath $stage -Recurse -Force
 }
-New-Item -ItemType Directory -Force -Path $stage | Out-Null
-
-foreach ($entry in $includes) {
-    $source = Join-Path $root $entry
-    if (-not (Test-Path -LiteralPath $source)) {
-        throw "Required package source is missing: $entry"
-    }
-    if ((Get-Item -LiteralPath $source -Force).PSIsContainer) {
-        Get-ChildItem -LiteralPath $source -File -Recurse -Force |
-            Where-Object { $_.FullName -notmatch '[\\/](__pycache__|dist)[\\/]' } |
-            ForEach-Object {
-                $relative = [IO.Path]::GetRelativePath($root, $_.FullName)
-                $target = Join-Path $stage $relative
-                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
-                Copy-Item -LiteralPath $_.FullName -Destination $target -Force
-            }
-    } else {
-        Copy-Item -LiteralPath $source -Destination (Join-Path $stage $entry) -Force
-    }
+$exportArguments = @('-B', (Join-Path $PSScriptRoot 'package_sources.py'), '--root', $root, '--stage', $stage)
+if ($Release) { $exportArguments += '--release' }
+$exportJson = & python @exportArguments
+if ($LASTEXITCODE -ne 0) { throw 'Fixed source export failed; no archive was created.' }
+$sourceManifest = $exportJson | ConvertFrom-Json
+# Fixed timestamps make the reviewed commit produce the same upload bytes.
+Get-ChildItem -LiteralPath $stage -File -Recurse -Force | ForEach-Object {
+    $_.LastWriteTimeUtc = [DateTime]::SpecifyKind([DateTime]'2000-01-01T00:00:00', [DateTimeKind]::Utc)
 }
 
 $skillPath = Join-Path $dist $skillName
@@ -86,18 +89,14 @@ $artifacts = @($skillPath, $zipPath) | ForEach-Object {
         sha256 = (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant()
     }
 }
-$stagedFiles = Get-ChildItem -LiteralPath $stage -File -Recurse | Sort-Object FullName | ForEach-Object {
-    [ordered]@{
-        path = [IO.Path]::GetRelativePath($stage, $_.FullName).Replace('\', '/')
-        sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-    }
-}
-$sourceCommit = (git -C $root rev-parse HEAD).Trim()
+$stagedFiles = $sourceManifest.stagedFiles
+$sourceCommit = $sourceManifest.sourceCommit
 $manifest = [ordered]@{
     schemaVersion = 1
     version = $version
     sourceCommit = $sourceCommit
-    sourceTree = $(if ($isDirty) { 'dirty' } else { 'clean' })
+    sourceTree = $sourceManifest.sourceTree
+    sourceMode = $sourceManifest.sourceMode
     artifacts = $artifacts
     stagedFiles = $stagedFiles
 }

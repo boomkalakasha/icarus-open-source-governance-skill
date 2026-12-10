@@ -1,0 +1,11 @@
+{
+  "format": "icarus-final-public-gate-v2",
+  "reviewers": {},
+  "forbiddenPatterns": [],
+  "tools": {
+    "gitleaks": {
+      "version": "",
+      "sha256": ""
+    }
+  }
+}

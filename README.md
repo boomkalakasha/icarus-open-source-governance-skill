@@ -2,6 +2,13 @@
 
 # Icarus Open-source Governance
 
+For enterprise/customer-derived, unknown-origin, or high-risk dual-use material,
+read [enterprise legal risk](references/enterprise-legal-risk.md) and apply the
+[final public-safety stage](references/final-public-safety.md) before any related
+public exposure. Diagnostic PASS, a permissive license, and a disclaimer are not
+publication permission. The signed gate requires `scripts/requirements-final-gate.txt`;
+the existing core diagnostic checks remain standard-library based.
+
 [简体中文](README.zh-CN.md) · [Skill](SKILL.md) · [Configuration](.icarus-open-source.example.yml) · [Audit Action](actions/audit-target/README.md) · [Evidence gates](references/evidence-gates.md)
 
 > **先把风险说清楚，再把项目公开。**
@@ -11,11 +18,6 @@
 Before publishing an internal prototype, use this Skill to scan reachable history, make privacy and provenance risks explicit, align bilingual documentation, and assemble release evidence for a human-reviewed decision.
 
 Turn privacy, provenance, documentation, licensing, and release evidence into one executable, reviewable path from internal repository to public open-source candidate.
-
-When publishing reusable engineering methods, retain their generic decision
-rules and synthetic checks in the existing owner; keep the source project
-private. [Method extraction](references/reusable-method-extraction.md) covers
-ownership, repository reuse, renaming and accurate project descriptions.
 
 <!-- icarus-release-fact: dynamic -->
 Public packages and status are available from the
@@ -104,7 +106,7 @@ never upgrades the public-host evidence.
 ## Companion projects
 
 - [AI-first Vibe Coding Skill](https://github.com/boomkalakasha/ai-first-vibe-coding-skill) — use it when agents are implementing and reviewing the project before the open-source gate.
-- [Icarus Harness Java Scaffold](https://github.com/boomkalakasha/Icarus-harness-java-scaffold) — use it when a new Java 17 service needs a safe, reviewable starting structure.
+- [Icarus AI Spring Scaffold](https://github.com/boomkalakasha/icarus-ai-spring-scaffold) — use it when a new Java 17 service needs a safe, reviewable starting structure.
 
 ## What it deliberately does not promise
 
@@ -168,3 +170,11 @@ Publishing that draft remains a separate maintainer decision.
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
 
 For GitHub behavior, use the official [community health](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file), [release](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), and [CodeQL](https://docs.github.com/en/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/about-code-scanning-with-codeql) documentation as the current source of truth.
+
+## Final gate and local candidate 1.2.0
+
+The final gate requires per-object content review, three independent approvals and a hash-pinned real Gitleaks run. Diagnostic or CI success never authorizes publication. Unreadable, encoding, size and binary gaps remain visible HOLD items. Release exports require a clean fixed Git commit; actual upload assets and archive members are checked against Git blobs. Preview packages cannot be released.
+
+The protected release workflow installs one checksum-pinned scanner version; local diagnostics do not install tools. Owners must configure independent trust, environment approval, release permissions and a private preflight before the first public push. This local candidate has not changed remote settings. See [final public safety](references/final-public-safety.md).
+
+通用方法提炼、既有所有者复用和原仓更名核验见[方法抽取参考](references/reusable-method-extraction.md)。该参考不替代企业来源审查、最终签名门禁或实际公开授权。

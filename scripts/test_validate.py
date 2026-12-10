@@ -12,6 +12,16 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import validate  # noqa: E402
 
 
+def has_git_worktree(root: Path) -> bool:
+    result = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.returncode == 0 and Path(result.stdout.strip()).resolve() == root.resolve()
+
+
 class ValidateContractTests(unittest.TestCase):
     def run_validator(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -178,10 +188,10 @@ class ValidateContractTests(unittest.TestCase):
         self.assertIn("scan_public_risks.py --history", source)
         self.assertIn("check_history_boundaries.py", source)
 
-    def test_ci_exercises_the_action_with_a_passable_self_audit_policy(self):
+    def test_self_audit_reports_binary_coverage_gaps_without_authorizing_publication(self):
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         policy = ".github/ci/self-audit-policy.yml"
-        self.assertIn(f"policy: {policy}", workflow)
+        self.assertIn("scripts/ci_diagnostic.py", workflow)
 
         result = subprocess.run(
             [
@@ -192,14 +202,22 @@ class ValidateContractTests(unittest.TestCase):
                 "--policy",
                 policy,
                 "--history",
+                "--format", "json",
             ],
             cwd=ROOT,
             capture_output=True,
             text=True,
             check=False,
         )
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("PASS: target audit", result.stdout)
+        if has_git_worktree(ROOT):
+            self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual("HOLD", payload["status"])
+            self.assertEqual("NOT_EVALUATED", payload["publicAuthorization"])
+            self.assertTrue(payload["unscannedItems"])
+        else:
+            self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+            self.assertIn("not a git repository", (result.stdout + result.stderr).lower())
 
     def test_legacy_public_history_is_explicit_and_new_machine_paths_are_gated(self):
         result = subprocess.run(
@@ -210,7 +228,10 @@ class ValidateContractTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("ACCEPTED_LEGACY", result.stdout)
+        if "NOT_RUN: Git history is unavailable" in result.stdout:
+            self.assertNotIn("FAIL:", result.stdout)
+        else:
+            self.assertIn("ACCEPTED_LEGACY", result.stdout)
         gate = (ROOT / "scripts" / "check_history_boundaries.py").read_text(encoding="utf-8")
         self.assertIn("--show-toplevel", gate)
         self.assertIn('"--all"', gate)
@@ -239,8 +260,8 @@ class ValidateContractTests(unittest.TestCase):
 
     def test_release_changelog_records_the_current_version_source(self):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertEqual("1.1.0", (ROOT / "VERSION").read_text(encoding="utf-8").strip())
-        self.assertIn("## [1.1.0] - Unreleased", changelog)
+        self.assertEqual("1.2.0", (ROOT / "VERSION").read_text(encoding="utf-8").strip())
+        self.assertIn("## [1.2.0] - Unreleased", changelog)
         self.assertIn("## [1.0.5] - 2026-08-28", changelog)
         self.assertIn("## [1.0.3] - 2026-08-26", changelog)
         self.assertIn("## [1.0.2] - 2026-08-26", changelog)
@@ -322,11 +343,11 @@ class ValidateContractTests(unittest.TestCase):
         self.assertIn("Make the risks visible before making the project public.", english)
         self.assertIn("Before publishing an internal prototype", english)
         self.assertIn("https://github.com/boomkalakasha/ai-first-vibe-coding-skill", english)
-        self.assertIn("https://github.com/boomkalakasha/Icarus-harness-java-scaffold", english)
+        self.assertIn("https://github.com/boomkalakasha/icarus-ai-spring-scaffold", english)
         self.assertIn("先把风险说清楚，再把项目公开。", chinese)
         self.assertIn("在把内部原型公开之前", chinese)
         self.assertIn("https://github.com/boomkalakasha/ai-first-vibe-coding-skill", chinese)
-        self.assertIn("https://github.com/boomkalakasha/Icarus-harness-java-scaffold", chinese)
+        self.assertIn("https://github.com/boomkalakasha/icarus-ai-spring-scaffold", chinese)
 
     def test_readmes_explain_governance_outcomes_and_first_review_path(self):
         english = (ROOT / "README.md").read_text(encoding="utf-8")

@@ -75,6 +75,42 @@
         "INFERENCE",
         "NOT_VERIFIED"
       ]
+    },
+    {
+      "id": "product-readme-existing-demo",
+      "prompt": "重写已经公开的报告工具 README。沿用所有者已确认的系列首页样板；已有一个获授权、可公开体验的原版示例网页，请把产品介绍和使用路径讲清楚。",
+      "expected_output": "Read the active documentation standard before editing, prefer the usable original demo page beside its preview, preserve source/version boundaries, and verify the first-use path with actual results.",
+      "assertions": [
+        "Uses the existing owner-approved series sample without copying another project's capabilities",
+        "Prefers the original public demo page over a screenshot-only or source-only entry",
+        "Checks the actual page version, access conditions and relevant interactions",
+        "Verifies a reader task from prerequisites to the first usable result",
+        "Keeps first-use evidence and unknowns in the existing task record, without claiming a static rubric proves usability"
+      ],
+      "required_markers": [
+        "DOCUMENTED_ONLY",
+        "FACT",
+        "INFERENCE",
+        "NOT_VERIFIED"
+      ]
+    },
+    {
+      "id": "product-readme-no-hosted-demo",
+      "prompt": "复查公开 HTML 工具的 README。仓库只有 JSON 输入和截图，示例 HTML 可以本地生成，没有已托管的公开网页。请修正示例入口，未授权开启 Pages 或公开私有评估材料。",
+      "expected_output": "Provide a clearly labeled, authorized synthetic HTML download or reproduction path, distinguish the result from JSON input, and avoid implying an online demo or deploying a new site.",
+      "assertions": [
+        "Does not call a GitHub source page or raw download an online interactive demo",
+        "Verifies that the entry yields a usable output file, not merely a raw-source page, or provides a reproducible local path with prerequisites",
+        "Checks that the output matches its declared generator version and input",
+        "Does not publish private reports or enable hosting",
+        "Records offline/browser interaction evidence separately from online availability"
+      ],
+      "required_markers": [
+        "DOCUMENTED_ONLY",
+        "FACT",
+        "INFERENCE",
+        "NOT_VERIFIED"
+      ]
     }
   ]
 }

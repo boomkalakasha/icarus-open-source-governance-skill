@@ -183,11 +183,16 @@ def audit(root: Path, policy_path: Path, force_history: bool) -> tuple[dict[str,
         "checks": checks,
         "findings": findings,
         "status": status,
+        "publicAuthorization": "NOT_EVALUATED",
+        "excludedDirectoryNames": [".git", ".venv", "__pycache__", ".pytest_cache", "dist"],
+        "unscannedItems": [item for item in findings if item["rule"].startswith("unscanned-")],
+        "boundary": "diagnostic scan only; this result is not permission to publish; see final-public-safety.md",
     }
     return payload, 0 if status == "PASS" else 1
 
 
 def print_text(payload: dict[str, Any]) -> None:
+    print("公开授权：本诊断未评估；通过也须执行适用的最终强安全阶段。")
     if payload["status"] == "PASS":
         print(f"PASS: target audit ({payload['target']})")
     elif payload["status"] == "HUMAN_REVIEW":

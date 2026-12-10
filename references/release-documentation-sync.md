@@ -4,6 +4,11 @@ GitHub Releases are the public publication fact. A source version, tag, README
 sentence, or successful local package is supporting evidence, but none should
 independently claim to be the latest public release.
 
+Review the README and affected documents against the final candidate and its
+package before tagging. The checker below covers release facts; it cannot tell
+whether the installation works or the README is easy to follow. Use the
+[documentation review](documentation-and-localization.md) for those checks.
+
 ## README contract
 
 Each public language README must contain:

@@ -28,7 +28,7 @@ be cited as external-tool evidence.
 
 ## 4. Prepare the public contract
 
-Document project purpose, non-goals, installation, support, contribution, security, license, release, upgrade/rollback boundaries, and bilingual navigation. Use templates as starting points, not claims that channels or support arrangements already exist.
+Before editing user documentation, read the [public product README standard, demo priority and acceptance path](documentation-and-localization.md). Explain the project, show a first result, and document a reproducible path from installation to use. Prefer an existing public original demo page; otherwise label the artifact download or local reproduction path accurately. Check bilingual navigation, use cases, compatibility, upgrade/rollback, support, contribution, security, license and release claims. Record the actual first-use result and remaining gaps in the existing task record. Templates do not prove usability or that support arrangements exist. Use the same standard for changes to already-public projects.
 
 ## 5. Use remote gates
 

@@ -4,6 +4,8 @@
 
 [English](README.md) · [技能说明](SKILL.md) · [配置示例](.icarus-open-source.example.yml) · [审计 Action](actions/audit-target/README.md) · [证据门禁](references/evidence-gates.md)
 
+企业/客户来源、未知来源或高风险双重用途，先核对[法律风险与来源授权](references/enterprise-legal-risk.md)，在任何相关公开动作前执行[最终强安全阶段](references/final-public-safety.md)。普通扫描 PASS、MIT 与免责不是公开许可。签名检查器另需 `scripts/requirements-final-gate.txt` 中的依赖；既有核心诊断仍使用标准库。
+
 > **先把风险说清楚，再把项目公开。**
 >
 > **Make the risks visible before making the project public.**
@@ -11,10 +13,6 @@
 在把内部原型公开之前，使用这套 Skill 扫描可达历史、显式记录隐私与来源风险、对齐中英双语文档，并整理供人工审查的发布证据。
 
 把隐私、来源、文档、许可证和发布证据串成一条可执行、可复核的路径，让内部仓库能够审慎走向开源，而不夸大已经验证的事实。
-
-沉淀可复用的研发方法时，把通用判断和虚构验证场景归入现有所有者，源项目继续
-保持私有。[方法提炼](references/reusable-method-extraction.md)说明归属、仓库复用、
-更名迁移和准确项目描述的边界。
 
 <!-- icarus-release-fact: dynamic -->
 公开物料与状态请查看
@@ -92,7 +90,7 @@ pwsh -NoProfile -File scripts/package.ps1
 ## 配套项目
 
 - [AI-first Vibe Coding Skill](https://github.com/boomkalakasha/ai-first-vibe-coding-skill)：适合 Agent 实现、独立复核完成后，把项目送入开源发布门禁。
-- [Icarus Harness Java Scaffold](https://github.com/boomkalakasha/Icarus-harness-java-scaffold)：适合需要安全、可审查 Java 17 服务起点的新项目。
+- [Icarus AI Spring Scaffold](https://github.com/boomkalakasha/icarus-ai-spring-scaffold)：适合需要安全、可审查 Java 17 服务起点的新项目。
 
 ## 明确不承诺的内容
 
@@ -145,3 +143,11 @@ Release workflow 会拒绝复用同 tag 的既有 Release 或草稿，只创建�
 - [贡献](CONTRIBUTING.md) · [安全](SECURITY.md) · [支持](SUPPORT.md) · [变更记录](CHANGELOG.md) · [许可证](LICENSE)
 
 GitHub 行为以官方 [社区健康文件](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file)、[Release](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) 和 [CodeQL](https://docs.github.com/en/code-security/code-scanning/automatically-scanning-your-code-for-vulnerabilities-and-errors/about-code-scanning-with-codeql) 文档为准。
+
+## 最终门禁与本地候选 1.2.0
+
+最终强安全阶段要求全对象内容审查、三方独立审批和摘要固定的真实 Gitleaks，普通 CI 与诊断 PASS 不批准公开。读取、编码、大小与二进制缺口逐项显示 HOLD。正式包仅导出干净固定提交，上传前校验全部档案成员与实际资产；预览包不具备发布资格。
+
+发布工作流在受保护环境中安装固定版本扫描器；本地诊断不会安装工具。组织信任根、环境审批、令牌及首次公开前的私有审查仍需所有者配置，当前候选没有操作远端。详见[最终强安全阶段](references/final-public-safety.md)。
+
+通用方法提炼、既有所有者复用和原仓更名核验见[方法抽取参考](references/reusable-method-extraction.md)。该参考不替代企业来源审查、最终签名门禁或实际公开授权。

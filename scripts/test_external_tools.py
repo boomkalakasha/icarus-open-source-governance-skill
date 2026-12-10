@@ -1,10 +1,14 @@
 import importlib
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 MODULE_PATH = ROOT / "scripts" / "external_tools.py"
 
 
@@ -84,6 +88,30 @@ class ExternalToolAdapterTests(unittest.TestCase):
             return
         with self.assertRaises(ValueError):
             tools.run_fixed_tool("from-policy-shell-command", ROOT)
+
+    def test_untrusted_binary_is_rejected_before_any_execution(self):
+        tools = self.require_tools()
+        invoked = []
+        result = tools.run_fixed_tool('gitleaks', ROOT,
+            locate=lambda name: str(ROOT / 'scripts' / 'external_tools.py'),
+            invoke=lambda *args, **kwargs: invoked.append(args),
+            expected_sha256='0' * 64, scope='export')
+        self.assertEqual('UNTRUSTED', result['status'])
+        self.assertEqual([], invoked)
+
+    def test_export_scan_ignores_candidate_allow_comments_and_config(self):
+        tools = self.require_tools()
+        observed = []
+        def runner(args, **kwargs):
+            observed.append((args, kwargs))
+            return subprocess.CompletedProcess(args, 0, stdout='synthetic-version', stderr='')
+        tools.run_fixed_tool('gitleaks', ROOT, locate=lambda name: 'synthetic-binary',
+                             invoke=runner, scope='export')
+        arguments = observed[-1][0]
+        self.assertIn('dir', arguments)
+        self.assertIn('--ignore-gitleaks-allow', arguments)
+        self.assertIn('--config', arguments)
+        self.assertNotIn('GITLEAKS_CONFIG', observed[-1][1]['env'])
 
 
 if __name__ == "__main__":

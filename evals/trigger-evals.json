@@ -4,6 +4,10 @@
     {"id": "public-extraction", "shouldTrigger": true, "reason": "Public extraction and GitHub release governance are requested."},
     {"id": "brand-optional", "shouldTrigger": true, "reason": "A public repository requests configurable brand assets."},
     {"id": "private-jenkins", "shouldTrigger": false, "reason": "The repository remains private and needs internal delivery rules."},
-    {"id": "generic-bugfix", "shouldTrigger": false, "reason": "No public-release, provenance, or GitHub governance work is requested."}
+    {"id": "generic-bugfix", "shouldTrigger": false, "reason": "No public-release, provenance, or GitHub governance work is requested."},
+    {"id": "product-readme-existing-demo", "shouldTrigger": true, "reason": "A public repository requests rewriting its product README with original demo links and first-use verification."},
+    {"id": "enterprise-dual-use-rewrite", "shouldTrigger": true, "reason": "Rewriting an internal enterprise dual-use script does not prove sanitization or public-release clearance."},
+    {"id": "private-method-extraction", "shouldTrigger": true, "reason": "Extracting generic sanitized methods from a private project into existing public owners requires provenance and boundary checks."},
+    {"id": "internal-refactor-no-public-change", "shouldTrigger": false, "reason": "A pure internal code refactor does not touch public documentation, licensing, or release governance."}
   ]
 }

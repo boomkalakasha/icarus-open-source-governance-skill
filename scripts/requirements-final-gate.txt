@@ -1,0 +1,2 @@
+# Required only for the signed final gate and its tests.
+cryptography>=46,<52

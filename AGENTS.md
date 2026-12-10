@@ -30,7 +30,7 @@ python scripts/scan_public_risks.py --history --include-generated
 python scripts/audit_target.py --root . --policy .github/ci/self-audit-policy.yml --history
 ```
 
-The last command exercises this repository's passable CI self-audit policy;
+The last command reports diagnostic coverage; binary and unreadable items remain HOLD. CI uses scripts/ci_diagnostic.py to retain these gaps while testing the diagnostic contract. This is never public approval;
 other repositories use their own in-target `.icarus-open-source.yml` policy.
 Do not claim legal approval: the Skill supplies engineering governance and
 points maintainers to authoritative resources.
@@ -45,3 +45,7 @@ separate build/run command, external or data/security contract, release or
 ownership lifecycle, or dependency direction that cannot be safely described
 at root scope. Keep a necessary nearest-scope guide brief and linked back here.
 
+
+## Final release boundary
+
+Use references/final-public-safety.md and scripts/check_public_upload.py before every asset upload. Release packages require the actual clean Git root and fixed-commit members. The owner must protect the public-release environment, independent trust roots and release token; missing controls or approvals block. First public push requires a private preflight across history, metadata and every output channel. Synthetic test signatures never confer organizational authority.
